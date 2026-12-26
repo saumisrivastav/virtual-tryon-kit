@@ -1,0 +1,50 @@
+{%- comment -%}
+  Sample size charts. Replace the numbers with your own spec sheets before launch.
+
+  ease   room between body and garment at the intended fit, in the chart's unit.
+         An elastic waist is cut under the body, so its ease is negative.
+  solve  the column "Find my size" works from. Leave it out for tops (chest).
+  offset / waist  build adjustments in inches, added to the body estimate.
+{%- endcomment -%}
+<script type="application/json" id="VtoSizeChartRegistry">
+{
+  "defaults": {
+    "builds": [
+      { "label": "Lean", "offset": -1, "waist": -1.5 },
+      { "label": "Average", "offset": 0, "waist": 0 },
+      { "label": "Broad", "offset": 1, "waist": 0.5 },
+      { "label": "Heavier", "offset": 2, "waist": 3 }
+    ],
+    "faqs": [
+      { "q": "Are these body or garment measurements?", "a": "Garment, laid flat and measured. Chest is measured across and doubled." }
+    ]
+  },
+  "charts": {
+    "tshirt-oversized": {
+      "title": "T-Shirt Size Chart", "fit": "Oversized, drop shoulder.", "ease": 5, "unit": "in", "display": "in",
+      "cols": [ { "key": "chest", "label": "Chest" }, { "key": "length", "label": "Length" } ],
+      "rows": [
+        { "size": "S", "chest": 42, "length": 27 }, { "size": "M", "chest": 44, "length": 28 },
+        { "size": "L", "chest": 46, "length": 29 }, { "size": "XL", "chest": 48, "length": 30 }
+      ]
+    },
+    "polo-regular": {
+      "title": "Polo Size Chart", "fit": "Regular fit, cut close to the body.", "ease": 2, "unit": "in", "display": "in",
+      "cols": [ { "key": "chest", "label": "Chest" }, { "key": "length", "label": "Length" } ],
+      "rows": [
+        { "size": "S", "chest": 38, "length": 26 }, { "size": "M", "chest": 40, "length": 27 },
+        { "size": "L", "chest": 42, "length": 28 }, { "size": "XL", "chest": 44, "length": 29 }
+      ]
+    },
+    "jogger-regular": {
+      "title": "Jogger Size Chart", "fit": "Regular fit with an elastic waist.", "ease": -5, "unit": "cm", "display": "in",
+      "solve": { "key": "waist", "metric": "waist", "noun": "waist" },
+      "cols": [ { "key": "waist", "label": "Waist" }, { "key": "length", "label": "Length" } ],
+      "rows": [
+        { "size": "S", "waist": 72, "length": 98 }, { "size": "M", "waist": 77, "length": 100 },
+        { "size": "L", "waist": 82, "length": 102 }, { "size": "XL", "waist": 87, "length": 104 }
+      ]
+    }
+  }
+}
+</script>

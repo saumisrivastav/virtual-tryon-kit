@@ -1,0 +1,124 @@
+# Deploys the virtual try-on Cloud Function when its source changes on main.
+#
+# It deploys from main and nothing else. "Run workflow" offers every branch
+# ("Use workflow from: Development", a feature branch...), and the identity
+# federation below only checks the repository, so without the `if:` on the
+# deploy job any branch could be put live — one shared function, for the live
+# store and every preview at once. Run from another branch, the job is skipped.
+#
+# That `if:` guards THIS copy only. workflow_dispatch runs the selected
+# branch's own copy of this file, so a branch that edits the guard away could
+# still deploy. The WIF
+# attribute-condition tightening in docs/OPERATIONS.md (assertion.ref ==
+# 'refs/heads/main', applied by the GCP admin) is therefore REQUIRED, not
+# optional: Google enforces it whatever a branch's copy says. A GitHub
+# Environment that only main may deploy to is the stronger follow-up (it also
+# keeps secrets.OPENAI_API_KEY from other branches' runs); see the same section.
+#
+# There is no key anywhere in this file, in the repo, or in GitHub's secret
+# store. GitHub mints a short-lived OIDC token for this specific workflow run,
+# Google exchanges it for a credential that expires in an hour, and the
+# exchange is refused unless the token says it came from this repository. See
+# backend/WIF-SETUP.md for the one-time setup and, importantly,
+# for how to revoke it.
+name: Deploy VTO function
+
+on:
+  push:
+    branches: [main]
+    # Theme-only pushes are the overwhelming majority and must not redeploy a
+    # function whose source did not change.
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-vto.yml'
+  workflow_dispatch:
+
+# Two deploys of one function racing each other leaves an arbitrary winner
+# live. Queue instead of cancelling: a superseded deploy that already reached
+# gcloud is still deploying, and cancelling the runner would not stop it.
+concurrency:
+  group: deploy-vto
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write   # lets the runner mint the OIDC token; without it auth fails
+
+jobs:
+  deploy:
+    # main only, whichever trigger fired: a workflow_dispatch from any other
+    # branch is skipped, not deployed. See the note at the top.
+    if: github.ref == 'refs/heads/main' && vars.GCP_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'   # matches --runtime=nodejs22 in deploy.sh (nodejs20 was decommissioned on 2026-10-30)
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --no-audit --no-fund
+
+      # The offline checks (unit + integration; counts in docs/OPERATIONS.md)
+      # gate the deploy rather than following it. They run entirely against
+      # the local mock — no credentials, no network, no charge — so there is
+      # no reason for a broken build to ever reach the function.
+      - name: Test
+        working-directory: backend
+        run: ./test/run-tests.sh
+
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      # deploy.sh is unchanged and still the only thing that knows how to
+      # deploy this function — the workflow supplies its environment and
+      # nothing else, so running it by hand stays a supported path.
+      #
+      # VTO_GCP_PROJECT rather than GEMINI_API_KEY on purpose: it puts the
+      # function on Application Default Credentials via its attached service
+      # account, so there is no Gemini key to store here either. deploy.sh
+      # refuses outright if both are set.
+      - name: Deploy
+        working-directory: backend
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT }}
+          VTO_GCP_PROJECT: ${{ vars.VTO_GCP_PROJECT }}
+          ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+          VTO_BRAND_NAME: ${{ vars.VTO_BRAND_NAME }}
+          VTO_IDEM_BUCKET: ${{ vars.VTO_IDEM_BUCKET }}
+          VTO_GALLERY_BUCKET: ${{ vars.VTO_GALLERY_BUCKET }}
+          VTO_GALLERY_AUTOPUBLISH: ${{ vars.VTO_GALLERY_AUTOPUBLISH }}
+          SHOP_DOMAIN: ${{ secrets.SHOP_DOMAIN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          # deploy.sh now defaults this to false too; CI pins it anyway, so the
+          # live function never depends on a script default. While it is true,
+          # the origin check accepts ANY *.shopifypreview.com host
+          # (isAllowedOrigin() in api/virtual-tryon.js), not just this shop's,
+          # so a preview session of any Shopify store can spend this project's
+          # Gemini budget. Keep it off on a live store.
+          #
+          # To QA a theme preview against the real function, run deploy.sh by
+          # hand with VTO_ALLOW_SHOPIFY_PREVIEW=true and turn it off after —
+          # the next CI deploy restores it either way.
+          VTO_ALLOW_SHOPIFY_PREVIEW: 'false'
+        run: ./deploy.sh
+
+      # deploy.sh smoke-tests what it just deployed, so a green job means the
+      # live function answered, not merely that gcloud returned 0.
+      - name: Summary
+        if: always()
+        run: |
+          echo "### VTO function deploy" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- commit: \`${GITHUB_SHA::8}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- result: **${{ job.status }}**" >> "$GITHUB_STEP_SUMMARY"

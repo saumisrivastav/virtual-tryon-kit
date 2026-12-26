@@ -1,0 +1,58 @@
+{%- comment -%}
+  Virtual Try-On garment kind — echoes "bottom" or "top", INLINE, like
+  size-chart-key, so a caller wraps the render in a capture and strips it.
+  (No literal tag syntax in this comment: Liquid parses block tags inside a
+  comment.)
+
+  Accepts:
+  - product:   {Object}
+  - chart_key: {String} optional — the size-chart key, when the caller already
+               rendered size-chart-key (it is not rendered twice)
+
+  snippets/vto-button.liquid uses it twice: to withhold every try-on trigger
+  from bottoms while settings.vto_bottoms_enabled is off (the deployed prompt
+  only describes changing upper-body clothing), and as data-garment-kind,
+  which assets/vto.js sends with the request as garmentKind.
+
+  Bottom when either signal says so:
+  - a WORD of product.type is a bottoms word, case-insensitive ("Joggers",
+    "Cord Joggers", "Track Pants", "Shorts"). Whole words, so "Short Sleeve"
+    and "Pantone" stay tops — and "short" alone is deliberately not a word
+    here for that reason.
+  - the size-chart key starts with jogger / pant / trouser / short. That key
+    also reads tags and the Joggers collection, so a jogger whose type was
+    left blank is still caught.
+{%- endcomment -%}
+{%- liquid
+  assign gk_kind = 'top'
+
+  assign gk_bottom_words = 'joggers,jogger,trousers,trouser,pants,pant,shorts,bottoms,bottom,bottomwear,trackpants,chinos' | split: ','
+  assign gk_words = product.type | downcase | replace: '-', ' ' | replace: '/', ' ' | replace: ',', ' ' | split: ' '
+  for gk_word in gk_words
+    if gk_bottom_words contains gk_word
+      assign gk_kind = 'bottom'
+      break
+    endif
+  endfor
+
+  if gk_kind == 'top'
+    if chart_key == nil
+      capture gk_key
+        render 'size-chart-key', product: product
+      endcapture
+    else
+      assign gk_key = chart_key
+    endif
+    assign gk_key = gk_key | strip | downcase
+    assign gk_prefixes = 'jogger,pant,trouser,short' | split: ','
+    for gk_prefix in gk_prefixes
+      assign gk_head = gk_key | slice: 0, gk_prefix.size
+      if gk_head == gk_prefix
+        assign gk_kind = 'bottom'
+        break
+      endif
+    endfor
+  endif
+
+  echo gk_kind
+-%}

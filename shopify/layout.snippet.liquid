@@ -1,0 +1,14 @@
+{%- comment -%} Goes in layout/theme.liquid just before the closing body tag. {%- endcomment -%}
+{%- if settings.vto_enabled and settings.vto_api_url != blank -%}
+  {%- assign vto_origin = settings.vto_api_url | split: '/' | slice: 0, 3 | join: '/' -%}
+  <link rel="stylesheet" href="{{ 'vto.css' | asset_url }}">
+  <link rel="stylesheet" href="{{ 'vto-gallery-pill.css' | asset_url }}">
+  <link rel="stylesheet" href="{{ 'size-guide.css' | asset_url }}">
+  {%- render 'size-chart-data' -%}
+  <script src="{{ 'size-chart-engine.js' | asset_url }}" defer="defer"></script>
+  <script src="{{ 'vto-loader.js' | asset_url }}" defer="defer"
+    data-state-src="{{ 'vto-state.js' | asset_url }}"
+    data-engine-src="{{ 'vto.js' | asset_url }}"
+    data-api-origin="{{ vto_origin }}"></script>
+  {%- render 'vto-modal' -%}
+{%- endif -%}

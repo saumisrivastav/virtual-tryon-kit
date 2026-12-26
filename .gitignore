@@ -1,0 +1,6 @@
+node_modules/
+.env
+.env.*
+!.env.example
+backend/tools/seed-pairs.json
+.DS_Store

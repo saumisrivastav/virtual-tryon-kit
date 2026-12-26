@@ -1,0 +1,10 @@
+{
+  "name": "Virtual Try-On",
+  "settings": [
+    { "type": "checkbox", "id": "vto_enabled", "label": "Enable virtual try-on", "default": false },
+    { "type": "text", "id": "vto_api_url", "label": "Try-on endpoint", "info": "The URL printed by backend/deploy.sh" },
+    { "type": "checkbox", "id": "vto_bottoms_enabled", "label": "Offer try-on on bottoms", "default": false },
+    { "type": "checkbox", "id": "vto_creative_reuse", "label": "Consent text covers creative reuse", "info": "Turn on only if your privacy policy covers it. Needed before looks are published in the carousel.", "default": false },
+    { "type": "range", "id": "vto_seed_count", "label": "Seeded looks in the waiting screen", "min": 0, "max": 20, "step": 1, "default": 0 }
+  ]
+}

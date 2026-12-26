@@ -1,0 +1,19 @@
+{%- comment -%}
+  Prints the size-chart key for a product, or nothing when there is no chart.
+  Set custom.size_chart on the product to one of the keys in
+  snippets/size-chart-data.liquid, or rely on the product type fallback below.
+{%- endcomment -%}
+{%- liquid
+  assign sc_key = product.metafields.custom.size_chart.value | default: '' | strip
+  if sc_key == ''
+    assign sc_type = product.type | downcase
+    if sc_type contains 'jogger' or sc_type contains 'trouser' or sc_type contains 'pant'
+      assign sc_key = 'jogger-regular'
+    elsif sc_type contains 'polo'
+      assign sc_key = 'polo-regular'
+    elsif sc_type contains 'shirt' or sc_type contains 'tee'
+      assign sc_key = 'tshirt-oversized'
+    endif
+  endif
+  echo sc_key
+-%}
